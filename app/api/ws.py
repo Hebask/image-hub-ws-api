@@ -61,7 +61,7 @@ def _vision_batch_with_progress(folder: str, question: str, progress_cb=None, ca
         if cancel_event.is_set():
             raise DownloadCancelled("Cancelled vision/batch")
 
-        img_path = item.get("saved_path")
+        img_path = item.get("saved_path") or item.get("local_path")
         if not img_path:
             if progress_cb:
                 progress_cb({"step": "skipped", "current": i, "total": total, "reason": "missing saved_path"})

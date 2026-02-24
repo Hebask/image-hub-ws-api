@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import json
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-import threading
+
 import requests
 
 from app.services.storage import ensure_dirs
@@ -63,9 +65,7 @@ def download_images(
             continue
 
         if progress_cb:
-            progress_cb(
-                {"step": "starting", "current": idx, "total": total, "id": img_id, "provider": provider}
-            )
+            progress_cb({"step": "starting", "current": idx, "total": total, "id": img_id, "provider": provider})
 
         resp = requests.get(url, stream=True, timeout=60)
         resp.raise_for_status()
@@ -100,7 +100,7 @@ def download_images(
                     written += len(chunk)
 
                     if progress_cb and total_bytes:
-                        if written % (1024 * 512) < (1024 * 64): 
+                        if written % (1024 * 512) < (1024 * 64):
                             progress_cb(
                                 {
                                     "step": "bytes",
@@ -121,23 +121,35 @@ def download_images(
             raise
 
         saved += 1
+
+        saved_path = str(path).replace("\\", "/")
+
         meta.append(
             {
                 "provider": provider,
                 "id": img_id,
                 "page_url": page_url,
                 "image_url": url,
-                "local_path": str(path),
+                "thumb_url": it.get("thumb_url"),
+                "width": it.get("width"),
+                "height": it.get("height"),
+                "author": it.get("author"),
+                "license": it.get("license"),
+                "saved_path": saved_path,
             }
         )
 
         if progress_cb:
             progress_cb({"step": "saved", "current": idx, "total": total, "file": filename})
 
+    meta_path = out_dir / "metadata.json"
+    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+
     return {
         "folder": folder,
         "total": total,
         "saved": saved,
-        "output_dir": str(out_dir),
+        "output_dir": str(out_dir).replace("\\", "/"),
+        "metadata": str(meta_path).replace("\\", "/"),
         "items": meta,
     }
